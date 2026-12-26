@@ -1,0 +1,103 @@
+name: Build KernelSU 0.9.5 NewUI APK
+
+on:
+  push:
+    branches: [ main, master, ksu-095-newui ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: manager
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK / NDK
+        run: |
+          SDKMGR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then
+            SDKMGR=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -name sdkmanager -type f | head -1)
+          fi
+          yes | "$SDKMGR" --licenses > /dev/null || true
+          "$SDKMGR" "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;30.0.16248370"
+
+      - name: Prepare signing key
+        run: |
+          if [ -n "${{ secrets.KEYSTORE }}" ]; then
+            echo "${{ secrets.KEYSTORE }}" | base64 -d > key.jks
+            {
+              echo "KEYSTORE_FILE=key.jks"
+              echo "KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }}"
+              echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}"
+              echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}"
+            } >> gradle.properties
+          else
+            keytool -genkeypair -alias ksu095 -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass ksu095newui -keypass ksu095newui -dname "CN=KernelSU 0.9.5 NewUI" \
+              -keystore key.jks
+            {
+              echo "KEYSTORE_FILE=key.jks"
+              echo "KEYSTORE_PASSWORD=ksu095newui"
+              echo "KEY_ALIAS=ksu095"
+              echo "KEY_PASSWORD=ksu095newui"
+            } >> gradle.properties
+          fi
+          keytool -exportcert -alias "$(grep '^KEY_ALIAS=' gradle.properties | cut -d= -f2)" \
+            -keystore key.jks -storepass "$(grep '^KEYSTORE_PASSWORD=' gradle.properties | cut -d= -f2)" \
+            -file cert.der
+          SIZE_DEC=$(stat -c%s cert.der)
+          printf 'KSU_EXPECTED_SIZE=0x%04x\n' "$SIZE_DEC" >> "$GITHUB_ENV"
+          echo "KSU_EXPECTED_HASH=$(sha256sum cert.der | awk '{print $1}')" >> "$GITHUB_ENV"
+          {
+            echo "## Kernel manager certificate (for kernel build)"
+            echo ""
+            echo '```'
+            echo "KSU_EXPECTED_SIZE := 0x$(printf '%04x' "$SIZE_DEC")"
+            echo "KSU_EXPECTED_HASH := $(sha256sum cert.der | awk '{print $1}')"
+            echo '```'
+            echo ""
+            echo "Set these in kernel/Makefile (or pass them as KSU_EXPECTED_SIZE / KSU_EXPECTED_HASH) so the 0.9.5 kernel recognizes this manager APK."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build release APK
+        run: |
+          echo "org.gradle.jvmargs=-Xmx3072m" >> gradle.properties
+          ./gradlew clean assembleRelease --no-daemon
+
+      - name: Verify native library
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "APK: $APK"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|x86_64)/lib(kernelsu|ksud)\.so'
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KernelSU-0.9.5-NewUI
+          path: manager/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ github.workspace }}/manager/app/build/outputs/apk/release
+        run: |
+          gh release create "v0.9.5-newui" --title "KernelSU 0.9.5 + Latest UI" \
+            --generate-notes "$APK"/*.apk || \
+          gh release upload "v0.9.5-newui" "$APK"/*.apk --clobber

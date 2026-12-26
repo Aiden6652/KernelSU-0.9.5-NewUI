@@ -114,16 +114,16 @@ object Natives {
         ksuApp.getSharedPreferences(COMPAT_PREFS, android.content.Context.MODE_PRIVATE)
 
     // 0.9.5 has no runtime su toggle ioctl; keep the UI switch state locally.
-    val isSuEnabled: Boolean get() = compatPrefs().getBoolean("su_enabled", true)
+    fun isSuEnabled(): Boolean = compatPrefs().getBoolean("su_enabled", true)
     fun setSuEnabled(enabled: Boolean): Boolean {
         compatPrefs().edit().putBoolean("su_enabled", enabled).apply()
         return true
     }
 
-    val isKernelUmountEnabled: Boolean get() = isDefaultUmountModules()
+    fun isKernelUmountEnabled(): Boolean = isDefaultUmountModules()
     fun setKernelUmountEnabled(enabled: Boolean): Boolean = setDefaultUmountModules(enabled)
 
-    val isSelinuxHideEnabled: Boolean get() = false
+    fun isSelinuxHideEnabled(): Boolean = false
     fun setSelinuxHideEnabled(enabled: Boolean): Int = -1 // unsupported on 0.9.5
 
     fun getUserName(uid: Int): String? {

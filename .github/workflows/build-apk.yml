@@ -27,14 +27,8 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK / NDK
-        run: |
-          SDKMGR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMGR" ]; then
-            SDKMGR=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -name sdkmanager -type f | head -1)
-          fi
-          yes | "$SDKMGR" --licenses > /dev/null || true
-          "$SDKMGR" "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;30.0.16248370"
+      # ubuntu-latest already ships Android SDK 37 / build-tools 37 / NDK 30
+      # (same environment used by upstream KernelSU CI).
 
       - name: Prepare signing key
         run: |

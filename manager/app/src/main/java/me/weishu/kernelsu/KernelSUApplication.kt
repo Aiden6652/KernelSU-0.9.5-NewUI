@@ -35,7 +35,21 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         }
     }
 
-    lateinit var okhttpClient: OkHttpClient
+    var okhttpClient: OkHttpClient = OkHttpClient.Builder().build()
+
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val sw = java.io.StringWriter()
+                error.printStackTrace(java.io.PrintWriter(sw))
+                File(filesDir, "crash.log").writeText(
+                    "Thread: ${thread.name}\n" + sw.toString()
+                )
+            }
+            previous?.uncaughtException(thread, error)
+        }
+    }
     val updateHttpClient: OkHttpClient by lazy {
         okhttpClient.newBuilder().dispatcher(Dispatcher()).build()
     }
@@ -47,40 +61,50 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
     override fun onCreate() {
         super.onCreate()
         ksuApp = this
+        installCrashHandler()
 
         // 0.9.5 kernels require becomeManager() to register the manager UID early.
-        Natives.isManager
+        // On older EMUI/HarmonyOS builds this native call must never abort startup.
+        runCatching { Natives.isManager }
 
         if (!isUserUnlocked()) {
             return
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val enable = SettingsRepositoryImpl().enablePredictiveBack
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/content/pm/ApplicationInfo;->setEnableOnBackInvokedCallback")
-            setEnableOnBackInvokedCallback(applicationInfo, enable)
+            runCatching {
+                val enable = SettingsRepositoryImpl().enablePredictiveBack
+                HiddenApiBypass.addHiddenApiExemptions("Landroid/content/pm/ApplicationInfo;->setEnableOnBackInvokedCallback")
+                setEnableOnBackInvokedCallback(applicationInfo, enable)
+            }
         }
 
-        val superUserViewModel = ViewModelProvider(this)[SuperUserViewModel::class.java]
-        superUserViewModel.loadAppList()
+        runCatching {
+            val superUserViewModel = ViewModelProvider(this)[SuperUserViewModel::class.java]
+            superUserViewModel.loadAppList()
+        }
 
-        val webroot = File(dataDir, "webroot")
-        if (!webroot.exists()) {
-            webroot.mkdir()
+        runCatching {
+            val webroot = File(dataDir, "webroot")
+            if (!webroot.exists()) {
+                webroot.mkdir()
+            }
         }
 
         // Provide working env for rust's temp_dir()
-        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        runCatching { Os.setenv("TMPDIR", cacheDir.absolutePath, true) }
 
-        okhttpClient =
-            OkHttpClient.Builder().cache(Cache(File(cacheDir, "okhttp"), 10 * 1024 * 1024))
-                .addInterceptor { block ->
-                    block.proceed(
-                        block.request().newBuilder()
-                            .header("User-Agent", "KernelSU/${BuildConfig.VERSION_CODE}")
-                            .header("Accept-Language", Locale.getDefault().toLanguageTag()).build()
-                    )
-                }.build()
+        runCatching {
+            okhttpClient =
+                OkHttpClient.Builder().cache(Cache(File(cacheDir, "okhttp"), 10 * 1024 * 1024))
+                    .addInterceptor { block ->
+                        block.proceed(
+                            block.request().newBuilder()
+                                .header("User-Agent", "KernelSU/${BuildConfig.VERSION_CODE}")
+                                .header("Accept-Language", Locale.getDefault().toLanguageTag()).build()
+                        )
+                    }.build()
+        }
     }
 
     override val viewModelStore: ViewModelStore

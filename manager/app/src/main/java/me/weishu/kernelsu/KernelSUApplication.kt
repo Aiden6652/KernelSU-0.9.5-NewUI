@@ -2,6 +2,7 @@ package me.weishu.kernelsu
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.system.Os
 import android.util.Log
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -42,5 +43,8 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         if (!webroot.exists()) {
             webroot.mkdir()
         }
+
+        // Provide working env for rust's temp_dir() (libksud.so).
+        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
     }
 }

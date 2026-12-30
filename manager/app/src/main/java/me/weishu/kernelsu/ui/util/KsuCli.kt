@@ -97,9 +97,9 @@ fun createRootShell(globalMnt: Boolean = false): Shell {
         Log.w(TAG, "ksu failed: ", e)
         try {
             if (globalMnt) {
-                builder.build("su")
-            } else {
                 builder.build("su", "-mm")
+            } else {
+                builder.build("su")
             }
         } catch (e: Throwable) {
             Log.e(TAG, "su failed: ", e)
@@ -139,10 +139,10 @@ private suspend fun readFeatureValue(args: String): Long? = withContext(Dispatch
 }
 
 fun install() {
-    // v0.9.5 kernels register the manager through becomeManager() in native code;
-    // v0.9.5 libksud.so has no "install --libadbroot/--data-path" command, so running
-    // the v3.x install here only wastes a root shell and blocks startup.
-    Log.i(TAG, "install skipped on 0.9.5 native bridge")
+    val start = SystemClock.elapsedRealtime()
+    val libadbroot = File(ksuApp.applicationInfo.nativeLibraryDir, "libadbroot.so").absolutePath
+    val result = execKsud("install --libadbroot $libadbroot --data-path ${ksuApp.applicationInfo.deviceProtectedDataDir}", true)
+    Log.w(TAG, "install result: $result, cost: ${SystemClock.elapsedRealtime() - start}ms")
 }
 
 fun listModules(requireSuccess: Boolean = false): String {

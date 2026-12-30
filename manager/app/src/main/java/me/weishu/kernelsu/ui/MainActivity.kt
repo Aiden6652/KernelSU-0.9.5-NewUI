@@ -138,6 +138,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Official v0.9.5 manager initialization: deploy ksud to /data/adb/ksu.
+        val isManager = Natives.isManager
+        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) install()
+
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
         setContent {

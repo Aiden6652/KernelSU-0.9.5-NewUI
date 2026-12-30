@@ -88,9 +88,13 @@ object Natives {
 
     // ---- Compatibility layer for the new UI (no matching 0.9.5 kernel ioctl) ----
 
-    // Exact v0.9.5 becomeManager() semantics: no caching, no extra guards.
+    // Cache the manager registration so the new UI's repeated isManager reads do not
+    // issue redundant JNI/ioctl calls on the main thread.
+    private var cachedIsManager: Boolean? = null
     val isManager: Boolean
-        get() = becomeManager(ksuApp.packageName)
+        get() = cachedIsManager ?: runCatching {
+            becomeManager(ksuApp.packageName)
+        }.getOrDefault(false).also { cachedIsManager = it }
 
     // 0.9.5 kernels have no KMI/UAPI version; report the kernel version for both so
     // the new UI treats the installed 0.9.5 kernel as fully featured and matched.

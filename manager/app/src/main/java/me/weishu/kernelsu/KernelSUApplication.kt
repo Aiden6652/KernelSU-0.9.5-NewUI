@@ -38,17 +38,27 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
     var okhttpClient: OkHttpClient = OkHttpClient.Builder().build()
 
     private fun installCrashHandler() {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            val sw = java.io.StringWriter()
+            error.printStackTrace(java.io.PrintWriter(sw))
+            val msg = "Thread: ${thread.name}\n" + sw.toString()
             runCatching {
-                val sw = java.io.StringWriter()
-                error.printStackTrace(java.io.PrintWriter(sw))
-                File(filesDir, "crash.log").writeText(
-                    "Thread: ${thread.name}\n" + sw.toString()
+                File(filesDir, "crash.log").writeText(msg)
+                getExternalFilesDir(null)?.let { File(it, "crash.log").writeText(msg) }
+            }
+            runCatching {
+                startActivity(
+                    Intent(this, CrashActivity::class.java)
+                        .putExtra("stack", msg)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 )
             }
-            previous?.uncaughtException(thread, error)
         }
+    }
+
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        installCrashHandler()
     }
     val updateHttpClient: OkHttpClient by lazy {
         okhttpClient.newBuilder().dispatcher(Dispatcher()).build()
@@ -61,7 +71,6 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
     override fun onCreate() {
         super.onCreate()
         ksuApp = this
-        installCrashHandler()
 
         // 0.9.5 kernels require becomeManager() to register the manager UID early.
         // On older EMUI/HarmonyOS builds this native call must never abort startup.

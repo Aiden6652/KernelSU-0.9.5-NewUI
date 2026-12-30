@@ -88,21 +88,20 @@ fun Uri.getFileName(context: Context): String? {
 fun createRootShell(globalMnt: Boolean = false): Shell {
     Shell.enableVerboseLogging = BuildConfig.DEBUG
     val builder = Shell.Builder.create()
-    // v0.9.5 libksud.so does not know the "debug" subcommand used by newer ksud;
-    // pass only "su" so it can actually open the root shell.
+    // Exact arguments from official v0.9.5 KsuCli so libksud.so behaves identically.
     return try {
         if (globalMnt) {
-            builder.build(getKsuDaemonPath(), "su", "-g")
+            builder.build(getKsuDaemonPath(), "debug", "su", "-g")
         } else {
-            builder.build(getKsuDaemonPath(), "su")
+            builder.build(getKsuDaemonPath(), "debug", "su")
         }
     } catch (e: Throwable) {
         Log.w(TAG, "ksu failed: ", e)
         try {
             if (globalMnt) {
-                builder.build("su", "-mm")
-            } else {
                 builder.build("su")
+            } else {
+                builder.build("su", "-mm")
             }
         } catch (e: Throwable) {
             Log.e(TAG, "su failed: ", e)

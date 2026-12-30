@@ -54,8 +54,10 @@ data class FlashResult(val code: Int, val err: String, val showReboot: Boolean) 
 }
 
 object KsuCli {
-    val SHELL: Shell = createRootShell()
-    val GLOBAL_MNT_SHELL: Shell = createRootShell(true)
+    // Lazy: touching KsuCli must never fork a root shell during class initialization
+    // (which can happen on the main thread while composing the first frame).
+    val SHELL: Shell by lazy { createRootShell() }
+    val GLOBAL_MNT_SHELL: Shell by lazy { createRootShell(true) }
 }
 
 fun getRootShell(globalMnt: Boolean = false): Shell {
@@ -86,11 +88,13 @@ fun Uri.getFileName(context: Context): String? {
 fun createRootShell(globalMnt: Boolean = false): Shell {
     Shell.enableVerboseLogging = BuildConfig.DEBUG
     val builder = Shell.Builder.create()
+    // v0.9.5 libksud.so does not know the "debug" subcommand used by newer ksud;
+    // pass only "su" so it can actually open the root shell.
     return try {
         if (globalMnt) {
-            builder.build(getKsuDaemonPath(), "debug", "su", "-g")
+            builder.build(getKsuDaemonPath(), "su", "-g")
         } else {
-            builder.build(getKsuDaemonPath(), "debug", "su")
+            builder.build(getKsuDaemonPath(), "su")
         }
     } catch (e: Throwable) {
         Log.w(TAG, "ksu failed: ", e)
@@ -138,10 +142,10 @@ private suspend fun readFeatureValue(args: String): Long? = withContext(Dispatch
 }
 
 fun install() {
-    val start = SystemClock.elapsedRealtime()
-    val libadbroot = File(ksuApp.applicationInfo.nativeLibraryDir, "libadbroot.so").absolutePath
-    val result = execKsud("install --libadbroot $libadbroot --data-path ${ksuApp.applicationInfo.deviceProtectedDataDir}", true)
-    Log.w(TAG, "install result: $result, cost: ${SystemClock.elapsedRealtime() - start}ms")
+    // v0.9.5 kernels register the manager through becomeManager() in native code;
+    // v0.9.5 libksud.so has no "install --libadbroot/--data-path" command, so running
+    // the v3.x install here only wastes a root shell and blocks startup.
+    Log.i(TAG, "install skipped on 0.9.5 native bridge")
 }
 
 fun listModules(requireSuccess: Boolean = false): String {
@@ -587,8 +591,9 @@ fun reboot(reason: String = "") {
 }
 
 fun rootAvailable(): Boolean {
-    val shell = getRootShell()
-    return shell.isRoot
+    // Avoid opening a root shell on the UI thread: for a 0.9.5 kernel, becomeManager()
+    // returning true is the authoritative signal that manager/root access is granted.
+    return runCatching { Natives.isManager }.getOrDefault(false)
 }
 
 suspend fun getCurrentKmi(): String = withContext(Dispatchers.IO) {

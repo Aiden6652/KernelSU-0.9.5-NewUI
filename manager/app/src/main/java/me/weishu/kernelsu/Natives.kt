@@ -101,7 +101,10 @@ object Natives {
     val managerUAPIVersion: Int get() = version
 
     fun isFullFeatured(): Boolean {
-        return isManager && kernelUAPIVersion == managerUAPIVersion && rootAvailable()
+        // On 0.9.5, becomeManager() succeeding already proves the kernel accepted this APK's
+        // signature and granted manager/root access. Calling rootAvailable() here would eagerly
+        // initialize KsuCli's root shells on the Compose main thread and freeze startup.
+        return isManager && kernelUAPIVersion == managerUAPIVersion
     }
 
     val isLkmBundled: Boolean get() = false

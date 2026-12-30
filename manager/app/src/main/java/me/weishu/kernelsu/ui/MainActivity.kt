@@ -144,12 +144,14 @@ class MainActivity : ComponentActivity() {
         splashStartedAt = SystemClock.uptimeMillis()
         super.onCreate(savedInstanceState)
         splashScreen.setKeepOnScreenCondition {
-            !contentReady || SystemClock.uptimeMillis() - splashStartedAt < splashAnimationDurationMs
+            (!contentReady && SystemClock.uptimeMillis() - splashStartedAt < 3000L) ||
+                SystemClock.uptimeMillis() - splashStartedAt < splashAnimationDurationMs
         }
 
         val isManager = runCatching { Natives.isManager }.getOrDefault(false)
         if (isManager && runCatching { Natives.kernelUAPIVersion == Natives.managerUAPIVersion }.getOrDefault(false)) {
-            runCatching { install() }
+            // ksud install runs a root shell; never block the main thread on Android 9.
+            Thread { runCatching { install() } }.start()
         }
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }

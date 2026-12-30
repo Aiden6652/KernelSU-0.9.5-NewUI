@@ -42,7 +42,7 @@ class CrashActivity : Activity() {
         copy.text = "复制堆栈"
         copy.setOnClickListener {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            cm.primaryClip = ClipData.newPlainText("ksu_crash", stack)
+            cm.setPrimaryClip(ClipData.newPlainText("ksu_crash", stack))
         }
         root.addView(copy, ViewGroup.LayoutParams(-1, -2))
         setContentView(root)

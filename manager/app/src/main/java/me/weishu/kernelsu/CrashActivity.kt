@@ -1,7 +1,10 @@
 package me.weishu.kernelsu
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -11,37 +14,37 @@ import android.widget.TextView
 class CrashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val text = intent.getStringExtra("stack") ?: "Unknown crash"
+        val stack = intent.getStringExtra("stack") ?: "Unknown crash"
         val pad = 24
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-            setBackgroundColor(0xFF202020.toInt())
-        }
-        val title = TextView(this).apply {
-            text = "KernelSU 启动崩溃堆栈（截图发我）"
-            textSize = 18f
-            setTextColor(0xFFFF8080.toInt())
-            setPadding(0, 0, 0, 16)
-        }
-        val scroll = ScrollView(this).apply {
-            addView(TextView(this).apply {
-                text = text
-                textSize = 12f
-                setTextColor(0xFFE0E0E0.toInt())
-                typeface = android.graphics.Typeface.MONOSPACE
-            })
-        }
-        val copy = Button(this).apply {
-            text = "复制堆栈"
-            setOnClickListener {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cm.primaryClip = android.content.ClipData.newPlainText("ksu_crash", text)
-            }
-        }
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(pad, pad, pad, pad)
+        root.setBackgroundColor(0xFF202020.toInt())
+
+        val title = TextView(this)
+        title.text = "KernelSU 启动崩溃堆栈（截图发我）"
+        title.textSize = 18f
+        title.setTextColor(0xFFFF8080.toInt())
+        title.setPadding(0, 0, 0, 16)
         root.addView(title)
+
+        val detail = TextView(this)
+        detail.text = stack
+        detail.textSize = 12f
+        detail.setTextColor(0xFFE0E0E0.toInt())
+        detail.typeface = android.graphics.Typeface.MONOSPACE
+
+        val scroll = ScrollView(this)
+        scroll.addView(detail)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(copy)
+
+        val copy = Button(this)
+        copy.text = "复制堆栈"
+        copy.setOnClickListener {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip = ClipData.newPlainText("ksu_crash", stack)
+        }
+        root.addView(copy, ViewGroup.LayoutParams(-1, -2))
         setContentView(root)
     }
 }

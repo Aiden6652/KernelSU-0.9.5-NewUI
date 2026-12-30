@@ -23,7 +23,7 @@ object Natives {
     // 10946: add capabilities
     // 10977: change groups_count and groups to avoid overflow write
     // 11071: Fix the issue of failing to set a custom SELinux type.
-    const val MINIMAL_SUPPORTED_KERNEL = 10915
+    const val MINIMAL_SUPPORTED_KERNEL = 11071
 
     // 11640: Support query working mode, LKM or GKI
     // when MINIMAL_SUPPORTED_KERNEL > 11640, we can remove this constant.
@@ -88,12 +88,9 @@ object Natives {
 
     // ---- Compatibility layer for the new UI (no matching 0.9.5 kernel ioctl) ----
 
-    private var cachedIsManager: Boolean? = null
-
+    // Exact v0.9.5 becomeManager() semantics: no caching, no extra guards.
     val isManager: Boolean
-        get() = cachedIsManager ?: runCatching {
-            becomeManager(ksuApp.packageName)
-        }.getOrDefault(false).also { cachedIsManager = it }
+        get() = becomeManager(ksuApp.packageName)
 
     // 0.9.5 kernels have no KMI/UAPI version; report the kernel version for both so
     // the new UI treats the installed 0.9.5 kernel as fully featured and matched.
@@ -101,10 +98,7 @@ object Natives {
     val managerUAPIVersion: Int get() = version
 
     fun isFullFeatured(): Boolean {
-        // On 0.9.5, becomeManager() succeeding already proves the kernel accepted this APK's
-        // signature and granted manager/root access. Calling rootAvailable() here would eagerly
-        // initialize KsuCli's root shells on the Compose main thread and freeze startup.
-        return isManager && kernelUAPIVersion == managerUAPIVersion
+        return isManager && !requireNewKernel() && rootAvailable()
     }
 
     val isLkmBundled: Boolean get() = false

@@ -133,26 +133,10 @@ import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 class MainActivity : ComponentActivity() {
 
     private val intentChannel = Channel<Intent>(capacity = Channel.BUFFERED)
-    private var contentReady = false
-    private var splashStartedAt = 0L
-    private val splashAnimationDurationMs = 500L
-
 
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
-        splashStartedAt = SystemClock.uptimeMillis()
         super.onCreate(savedInstanceState)
-        splashScreen.setKeepOnScreenCondition {
-            (!contentReady && SystemClock.uptimeMillis() - splashStartedAt < 3000L) ||
-                SystemClock.uptimeMillis() - splashStartedAt < splashAnimationDurationMs
-        }
-
-        val isManager = runCatching { Natives.isManager }.getOrDefault(false)
-        if (isManager && runCatching { Natives.kernelUAPIVersion == Natives.managerUAPIVersion }.getOrDefault(false)) {
-            // ksud install runs a root shell; never block the main thread on Android 9.
-            Thread { runCatching { install() } }.start()
-        }
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
@@ -330,7 +314,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    SideEffect { contentReady = true }
                 }
             }
         }

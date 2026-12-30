@@ -5,8 +5,8 @@ plugins {
 }
 
 extra["androidMinSdkVersion"] = 26
-// EMUI 8/9 (Android 8/9) devices cannot handle targetSdk 37 startup paths.
-extra["androidTargetSdkVersion"] = 28
+// Official v0.9.5 targetSdk; untouched.
+extra["androidTargetSdkVersion"] = 34
 extra["androidCompileSdkVersion"] = 37
 extra["androidCompileSdkVersionMinor"] = 2
 extra["androidBuildToolsVersion"] = "37.0.0"

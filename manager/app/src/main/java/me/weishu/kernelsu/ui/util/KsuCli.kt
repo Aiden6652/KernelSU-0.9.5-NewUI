@@ -54,10 +54,8 @@ data class FlashResult(val code: Int, val err: String, val showReboot: Boolean) 
 }
 
 object KsuCli {
-    // Lazy: touching KsuCli must never fork a root shell during class initialization
-    // (which can happen on the main thread while composing the first frame).
-    val SHELL: Shell by lazy { createRootShell() }
-    val GLOBAL_MNT_SHELL: Shell by lazy { createRootShell(true) }
+    val SHELL: Shell = createRootShell()
+    val GLOBAL_MNT_SHELL: Shell = createRootShell(true)
 }
 
 fun getRootShell(globalMnt: Boolean = false): Shell {
@@ -590,9 +588,8 @@ fun reboot(reason: String = "") {
 }
 
 fun rootAvailable(): Boolean {
-    // Avoid opening a root shell on the UI thread: for a 0.9.5 kernel, becomeManager()
-    // returning true is the authoritative signal that manager/root access is granted.
-    return runCatching { Natives.isManager }.getOrDefault(false)
+    val shell = getRootShell()
+    return shell.isRoot
 }
 
 suspend fun getCurrentKmi(): String = withContext(Dispatchers.IO) {

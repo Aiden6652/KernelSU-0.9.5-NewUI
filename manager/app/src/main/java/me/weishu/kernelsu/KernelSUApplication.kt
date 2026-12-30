@@ -1,122 +1,30 @@
 package me.weishu.kernelsu
 
 import android.app.Application
-import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.os.Build
-import android.os.UserManager
-import android.system.Os
-import android.util.Log
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
-import me.weishu.kernelsu.ui.viewmodel.SuperUserViewModel
-import okhttp3.Cache
-import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 import java.io.File
-import java.util.Locale
 
 lateinit var ksuApp: KernelSUApplication
 
 class KernelSUApplication : Application(), ViewModelStoreOwner {
 
-    companion object {
-        fun setEnableOnBackInvokedCallback(appInfo: ApplicationInfo, enable: Boolean) {
-            try {
-                val applicationInfoClass = ApplicationInfo::class.java
-                val method = applicationInfoClass.getDeclaredMethod("setEnableOnBackInvokedCallback", Boolean::class.javaPrimitiveType)
-                method.isAccessible = true
-                method.invoke(appInfo, enable)
-            } catch (error: ReflectiveOperationException) {
-                Log.w("KernelSUApplication", "Could not configure predictive back", error)
-            }
-        }
-    }
-
+    // Required by the ported v3.x UI data layer; no startup side effects.
     var okhttpClient: OkHttpClient = OkHttpClient.Builder().build()
-
-    private fun installCrashHandler() {
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            val sw = java.io.StringWriter()
-            error.printStackTrace(java.io.PrintWriter(sw))
-            val msg = "Thread: ${thread.name}\n" + sw.toString()
-            runCatching {
-                File(filesDir, "crash.log").writeText(msg)
-                getExternalFilesDir(null)?.let { File(it, "crash.log").writeText(msg) }
-            }
-            runCatching {
-                startActivity(
-                    Intent(this, CrashActivity::class.java)
-                        .putExtra("stack", msg)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                )
-            }
-        }
-    }
-
-    override fun attachBaseContext(base: android.content.Context) {
-        super.attachBaseContext(base)
-        installCrashHandler()
-    }
     val updateHttpClient: OkHttpClient by lazy {
-        okhttpClient.newBuilder().dispatcher(Dispatcher()).build()
+        okhttpClient.newBuilder().build()
     }
     private val appViewModelStore by lazy { ViewModelStore() }
-
-    private fun isUserUnlocked(): Boolean =
-        getSystemService(UserManager::class.java)?.isUserUnlocked == true
+    override val viewModelStore: ViewModelStore get() = appViewModelStore
 
     override fun onCreate() {
         super.onCreate()
         ksuApp = this
 
-        // 0.9.5 kernels require becomeManager() to register the manager UID early.
-        // On older EMUI/HarmonyOS builds this native call must never abort startup.
-        runCatching { Natives.isManager }
-
-        if (!isUserUnlocked()) {
-            return
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            runCatching {
-                val enable = SettingsRepositoryImpl().enablePredictiveBack
-                HiddenApiBypass.addHiddenApiExemptions("Landroid/content/pm/ApplicationInfo;->setEnableOnBackInvokedCallback")
-                setEnableOnBackInvokedCallback(applicationInfo, enable)
-            }
-        }
-
-        runCatching {
-            val superUserViewModel = ViewModelProvider(this)[SuperUserViewModel::class.java]
-            superUserViewModel.loadAppList()
-        }
-
-        runCatching {
-            val webroot = File(dataDir, "webroot")
-            if (!webroot.exists()) {
-                webroot.mkdir()
-            }
-        }
-
-        // Provide working env for rust's temp_dir()
-        runCatching { Os.setenv("TMPDIR", cacheDir.absolutePath, true) }
-
-        runCatching {
-            okhttpClient =
-                OkHttpClient.Builder().cache(Cache(File(cacheDir, "okhttp"), 10 * 1024 * 1024))
-                    .addInterceptor { block ->
-                        block.proceed(
-                            block.request().newBuilder()
-                                .header("User-Agent", "KernelSU/${BuildConfig.VERSION_CODE}")
-                                .header("Accept-Language", Locale.getDefault().toLanguageTag()).build()
-                        )
-                    }.build()
+        val webroot = File(dataDir, "webroot")
+        if (!webroot.exists()) {
+            webroot.mkdir()
         }
     }
-
-    override val viewModelStore: ViewModelStore
-        get() = appViewModelStore
 }

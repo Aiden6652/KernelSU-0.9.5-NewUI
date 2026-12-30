@@ -139,8 +139,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Official v0.9.5 manager initialization: deploy ksud to /data/adb/ksu.
+        // Run off the main thread so a slow/blocked root shell cannot ANR the UI.
         val isManager = Natives.isManager
-        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) install()
+        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) {
+            Thread { install() }.start()
+        }
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 

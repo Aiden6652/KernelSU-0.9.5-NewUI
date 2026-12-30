@@ -136,15 +136,24 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     override fun onCreate(savedInstanceState: Bundle?) {
+        me.weishu.kernelsu.Diag.step("MainActivity.onCreate before super")
         super.onCreate(savedInstanceState)
+        me.weishu.kernelsu.Diag.step("MainActivity.onCreate after super")
 
         // Official v0.9.5 manager initialization: deploy ksud to /data/adb/ksu.
         val isManager = Natives.isManager
-        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) install()
+        me.weishu.kernelsu.Diag.step("MainActivity isManager=$isManager version=${Natives.version}")
+        if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) {
+            me.weishu.kernelsu.Diag.step("MainActivity before install()")
+            install()
+            me.weishu.kernelsu.Diag.step("MainActivity after install()")
+        }
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
 
+        me.weishu.kernelsu.Diag.step("MainActivity before setContent")
         setContent {
+            me.weishu.kernelsu.Diag.step("MainActivity composing")
             val viewModel = viewModel<MainActivityViewModel>()
             val moduleViewModel = viewModel<ModuleViewModel>()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()

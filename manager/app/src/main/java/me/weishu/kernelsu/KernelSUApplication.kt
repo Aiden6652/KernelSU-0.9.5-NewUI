@@ -36,7 +36,10 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
     override val viewModelStore: ViewModelStore get() = appViewModelStore
 
     override fun onCreate() {
+        Diag.install(this)
+        Diag.step("Application.onCreate before super")
         super.onCreate()
+        Diag.step("Application.onCreate after super")
         ksuApp = this
 
         val webroot = File(dataDir, "webroot")
@@ -46,5 +49,6 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
 
         // Provide working env for rust's temp_dir() (libksud.so).
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        Diag.step("Application.onCreate done")
     }
 }
